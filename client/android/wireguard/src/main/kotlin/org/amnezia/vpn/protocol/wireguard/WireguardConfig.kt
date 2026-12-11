@@ -1,6 +1,7 @@
 package org.amnezia.vpn.protocol.wireguard
 
 import android.util.Base64
+import java.net.Inet4Address
 import org.amnezia.vpn.protocol.BadConfigException
 import org.amnezia.vpn.protocol.ProtocolConfig
 import org.amnezia.vpn.util.net.InetEndpoint
@@ -186,7 +187,12 @@ open class WireguardConfig protected constructor(
         internal var randomTrailers: String? = null
         internal var disableCookies: String? = null
 
-        fun setEndpoint(endpoint: InetEndpoint) = apply { this.endpoint = endpoint }
+        fun setEndpoint(endpoint: InetEndpoint) = apply {
+            if (ipv4Only && endpoint.address !is Inet4Address) {
+                throw BadConfigException("IPv4-only mode requires an IPv4 VPN endpoint")
+            }
+            this.endpoint = endpoint
+        }
 
         fun setPersistentKeepalive(persistentKeepalive: String) = apply { this.persistentKeepalive = persistentKeepalive }
 
