@@ -5,6 +5,7 @@ import org.amnezia.vpn.util.net.InetNetwork
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class Ipv4OnlyPolicyTest {
@@ -32,14 +33,14 @@ class Ipv4OnlyPolicyTest {
 
     @Test
     fun failsClosedWhenOnlyIpv6RouteWasConfigured() {
-        val error = runCatching {
+        val error = assertNotNull(runCatching {
             ProtocolConfig.Builder(false)
                 .setIpv4Only(true)
                 .addAddress(InetNetwork.parse("10.0.0.2/32"))
                 .addRoute(InetNetwork.parse("2001:db8::/32"))
                 .setMtu(1280)
                 .build()
-        }.exceptionOrNull()
+        }.exceptionOrNull())
 
         assertTrue(error is BadConfigException)
         assertFalse(error.message.isNullOrBlank())
