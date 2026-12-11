@@ -13,6 +13,8 @@ android {
 
 dependencies {
     compileOnly(project(":utils"))
+    testImplementation(project(":utils"))
+    testImplementation(kotlin("test"))
     implementation(libs.androidx.annotation)
     implementation(libs.kotlinx.coroutines)
 }
