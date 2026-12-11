@@ -11,6 +11,7 @@ class Awg : Wireguard() {
     override fun parseConfig(config: JSONObject): WireguardConfig {
         val configData = config.getJSONObject("awg_config_data")
         return WireguardConfig.build {
+            setIpv4Only(true)
             setUseProtocolExtension(true)
             configExtensionParameters(configData)
             configWireguard(config, configData)
