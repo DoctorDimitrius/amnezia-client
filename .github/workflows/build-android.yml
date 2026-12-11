@@ -1,0 +1,140 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - ipv6-guard-5.1.1.10
+    paths:
+      - 'client/android/**'
+      - 'client/android/protocolApi/**'
+      - 'client/utils/**'
+      - 'utils/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'conanfile.py'
+      - 'recipes/**'
+      - 'deploy/build.sh'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_MIRROR: https://mirrors.ocf.berkeley.edu/qt/
+
+jobs:
+  build-android:
+    name: Android 11+ / arm64-v8a
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ANDROID_PLATFORM: android-30
+      NDK_VERSION: 27.0.11718014
+      QT_VERSION: 6.10.3
+      QT_MODULES: qtremoteobjects qt5compat qtimageformats qtshadertools
+      APP_ANDROID_MIN_SDK: 30
+      APP_ANDROID_MAX_SDK: ''
+      APP_ANDROID_VERSION_CODE_OFFSET: 1
+      ABIS: arm64-v8a
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/system-images
+          sudo apt-get clean
+          df -h /
+
+      - name: Install desktop Qt
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          dir: ${{ runner.temp }}
+          py7zrversion: '==0.22.*'
+          extra: '--base ${{ env.QT_MIRROR }}'
+
+      - name: Install Android Qt (arm64-v8a)
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: android
+          arch: android_arm64_v8a
+          modules: ${{ env.QT_MODULES }}
+          dir: ${{ runner.temp }}
+          py7zrversion: '==0.22.*'
+          extra: '--base ${{ env.QT_MIRROR }}'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-30 ndk;27.0.11718014'
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install Conan and Ninja
+        run: |
+          pip install "conan==2.28.0"
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android11-arm64
+          max-size: 2G
+
+      - name: Create temporary APK signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore android-ci.keystore \
+            -storepass android-ci-pass \
+            -keypass android-ci-pass \
+            -alias android-ci \
+            -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=Amnezia CI, OU=Android, O=Local Build, C=US"
+
+      - name: Build Android APK
+        env:
+          QT_INSTALL_DIR: ${{ runner.temp }}
+          QT_ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android-ci.keystore
+          QT_ANDROID_KEYSTORE_ALIAS: android-ci
+          QT_ANDROID_KEYSTORE_STORE_PASS: android-ci-pass
+        shell: bash
+        run: |
+          deploy/build.sh -t android --sign
+          VERSION=$(grep 'CMAKE_PROJECT_VERSION:STATIC' deploy/build/CMakeCache.txt | cut -d= -f2)
+          mkdir -p deploy/artifacts
+          cp deploy/build/client/android-build/AmneziaVPN.apk \
+            "deploy/artifacts/AmneziaVPN_${VERSION}_android11+-arm64_universal.apk"
+          cp deploy/build/client/android-build/build/outputs/apk/oss/release/*-arm64-v8a-release.apk \
+            "deploy/artifacts/AmneziaVPN_${VERSION}_android11+-arm64-v8a.apk"
+          ls -lh deploy/artifacts
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AmneziaVPN-android11-arm64
+          path: deploy/artifacts/*.apk
+          if-no-files-found: error
+          retention-days: 7
