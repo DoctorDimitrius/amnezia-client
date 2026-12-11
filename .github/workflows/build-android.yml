@@ -126,8 +126,6 @@ jobs:
           VERSION=$(grep 'CMAKE_PROJECT_VERSION:STATIC' deploy/build/CMakeCache.txt | cut -d= -f2)
           mkdir -p deploy/artifacts
           cp deploy/build/client/android-build/AmneziaVPN.apk \
-            "deploy/artifacts/AmneziaVPN_${VERSION}_android11+-arm64_universal.apk"
-          cp deploy/build/client/android-build/build/outputs/apk/oss/release/*-arm64-v8a-release.apk \
             "deploy/artifacts/AmneziaVPN_${VERSION}_android11+-arm64-v8a.apk"
           ls -lh deploy/artifacts
 
