@@ -3,6 +3,7 @@ package org.amnezia.vpn.protocol
 import android.net.ProxyInfo
 import android.os.Build
 import androidx.annotation.RequiresApi
+import java.net.Inet4Address
 import java.net.InetAddress
 import org.amnezia.vpn.util.net.InetNetwork
 import org.amnezia.vpn.util.net.IpRange
@@ -61,6 +62,11 @@ open class ProtocolConfig protected constructor(
 
         internal var allowSplitTunneling: Boolean = true
             private set
+
+        var ipv4Only: Boolean = false
+            private set
+
+        fun setIpv4Only(enabled: Boolean) = apply { ipv4Only = enabled }
 
         open var mtu: Int = 0
             protected set
@@ -179,6 +185,13 @@ open class ProtocolConfig protected constructor(
 
         protected fun configBuild() {
             processSplitTunneling()
+            if (ipv4Only) {
+                addresses.removeIf { !it.isIpv4 }
+                dnsServers.removeIf { it !is Inet4Address }
+                routes.removeIf { !it.inetNetwork.isIpv4 }
+                includedAddresses.removeIf { !it.isIpv4 }
+                excludedAddresses.removeIf { !it.isIpv4 }
+            }
             processRoutes()
             validate()
         }
